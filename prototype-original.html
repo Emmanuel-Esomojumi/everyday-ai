@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Everyday AI — Simple Voice & Task Companion</title>
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-light: #ccfbf1;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100vh; padding: 16px; }
+    .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; color: var(--primary); }
+    .brand p { font-size: 0.8rem; color: var(--muted); }
+    .lang-btn { background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .card { background: var(--card); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+    .assistant-box { display: flex; flex-direction: column; gap: 10px; }
+    .assistant-msg { background: var(--primary-light); color: #134e4a; padding: 12px; border-radius: 12px; font-size: 0.95rem; line-height: 1.4; }
+    .input-row { display: flex; gap: 8px; }
+    .input-row input { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 0.95rem; outline: none; }
+    .input-row input:focus { border-color: var(--primary); }
+    .btn { background: var(--primary); color: white; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); padding: 10px 14px; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .tasks-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .task-card { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: border-color 0.15s; }
+    .task-card:hover { border-color: var(--primary); }
+    .task-title { font-weight: 600; font-size: 1rem; }
+    .task-desc { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 0.7rem; background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+    .form-panel { display: none; flex-direction: column; gap: 12px; }
+    .form-panel.active { display: flex; }
+    label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; margin-top: 4px; }
+    .log-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .log-item { font-size: 0.85rem; padding: 10px; background: var(--bg); border-radius: 10px; display: flex; justify-content: space-between; }
+    .notice { text-align: center; font-size: 0.75rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Everyday AI</h1>
+        <p id="subtitle">Simple help for daily tasks</p>
+      </div>
+      <button class="lang-btn" id="langToggle">English</button>
+    </header>
+
+    <div class="card assistant-box">
+      <div class="assistant-msg" id="assistantMsg">
+        Hello! Tell me what you want to do today—like "buy airtime", "send money", or "record a sale".
+      </div>
+      <div class="input-row">
+        <input type="text" id="commandInput" placeholder="Type or speak what you need..." />
+        <button class="btn-outline" id="micBtn" title="Speak">🎤</button>
+        <button class="btn" id="sendBtn">Go</button>
+      </div>
+    </div>
+
+    <div class="tasks-grid" id="taskMenu">
+      <div class="task-card" onclick="openTask('airtime')">
+        <div>
+          <div class="task-title" id="t1Title">1. Airtime Recharge</div>
+          <div class="task-desc" id="t1Desc">Top up any phone number quickly</div>
+        </div>
+        <span class="badge">Simulated</span>
+      </div>
+      <div class="task-card" onclick="openTask('transfer')">
+        <div>
+          <div class="task-title" id="t2Title">2. Guided Transfer</div>
+          <div class="task-desc" id="t2Desc">Step-by-step money transfer</div>
+        </div>
+        <span class="badge">Simulated</span>
+      </div>
+      <div class="task-card" onclick="openTask('sales')">
+        <div>
+          <div class="task-title" id="t3Title">3. Small-Business Sales</div>
+          <div class="task-desc" id="t3Desc">Record daily sales & see total</div>
+        </div>
+        <span class="badge">Simulated</span>
+      </div>
+    </div>
+
+    <!-- Airtime Panel -->
+    <div class="card form-panel" id="panel-airtime">
+      <h3>Airtime Recharge (Simulated)</h3>
+      <div><label>Network</label><select id="airNetwork"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select></div>
+      <div><label>Phone Number</label><input type="tel" id="airPhone" placeholder="0801 234 5678" /></div>
+      <div><label>Amount (₦)</label><input type="number" id="airAmount" placeholder="500" /></div>
+      <button class="btn" onclick="submitAirtime()">Confirm Recharge</button>
+      <button class="btn-outline" onclick="closeTasks()">Back</button>
+    </div>
+
+    <!-- Transfer Panel -->
+    <div class="card form-panel" id="panel-transfer">
+      <h3>Guided Transfer (Simulated)</h3>
+      <div><label>Recipient Name</label><input type="text" id="trName" placeholder="e.g. Chidi Okafor" /></div>
+      <div><label>Bank</label><input type="text" id="trBank" placeholder="e.g. GTBank / OPay" /></div>
+      <div><label>Amount (₦)</label><input type="number" id="trAmount" placeholder="2000" /></div>
+      <button class="btn" onclick="submitTransfer()">Confirm Transfer</button>
+      <button class="btn-outline" onclick="closeTasks()">Back</button>
+    </div>
+
+    <!-- Sales Panel -->
+    <div class="card form-panel" id="panel-sales">
+      <h3>Record a Sale (Simulated)</h3>
+      <div><label>Item Sold</label><input type="text" id="saleItem" placeholder="e.g. Bag of Rice" /></div>
+      <div><label>Amount (₦)</label><input type="number" id="saleAmount" placeholder="3500" /></div>
+      <button class="btn" onclick="submitSale()">Save Sale</button>
+      <button class="btn-outline" onclick="closeTasks()">Back</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:0.9rem;">Recent Activity</strong>
+        <span id="salesTotal" style="font-size:0.85rem; color:var(--primary); font-weight:600;">Sales: ₦0</span>
+      </div>
+      <div class="log-list" id="activityLog">
+        <div class="log-item" style="color:var(--muted);">No activity yet. Try a task above!</div>
+      </div>
+    </div>
+
+    <p class="notice">Prototype Mode: No real bank accounts or real money are used.</p>
+  </div>
+
+  <script>
+    let isPidgin = false;
+    let totalSales = 0;
+    const logs = [];
+
+    const copy = {
+      en: {
+        btn: "English",
+        sub: "Simple help for daily tasks",
+        msg: 'Hello! Tell me what you want to do today—like "buy airtime", "send money", or "record a sale".',
+        t1: "1. Airtime Recharge", d1: "Top up any phone number quickly",
+        t2: "2. Guided Transfer", d2: "Step-by-step money transfer",
+        t3: "3. Small-Business Sales", d3: "Record daily sales & see total"
+      },
+      pcm: {
+        btn: "Pidgin",
+        sub: "Easy help for everyday work",
+        msg: 'How far! Tell me wetin you wan do today—like "buy airtime", "send money", or "record sale".',
+        t1: "1. Buy Airtime", d1: "Put credit for any number sharp-sharp",
+        t2: "2. Send Money", d2: "Easy step-by-step transfer",
+        t3: "3. Record Business Sale", d3: "Write down wetin you sell today"
+      }
+    };
+
+    document.getElementById("langToggle").onclick = () => {
+      isPidgin = !isPidgin;
+      const c = isPidgin ? copy.pcm : copy.en;
+      document.getElementById("langToggle").textContent = c.btn;
+      document.getElementById("subtitle").textContent = c.sub;
+      document.getElementById("assistantMsg").textContent = c.msg;
+      document.getElementById("t1Title").textContent = c.t1;
+      document.getElementById("t1Desc").textContent = c.d1;
+      document.getElementById("t2Title").textContent = c.t2;
+      document.getElementById("t2Desc").textContent = c.d2;
+      document.getElementById("t3Title").textContent = c.t3;
+      document.getElementById("t3Desc").textContent = c.d3;
+    };
+
+    function openTask(name) {
+      document.getElementById("taskMenu").style.display = "none";
+      document.querySelectorAll(".form-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("panel-" + name).classList.add("active");
+    }
+
+    function closeTasks() {
+      document.querySelectorAll(".form-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("taskMenu").style.display = "grid";
+    }
+
+    function addLog(text, amount) {
+      logs.unshift({ text, amount });
+      const el = document.getElementById("activityLog");
+      el.innerHTML = logs.slice(0, 5).map(l =>
+        `<div class="log-item"><span>${l.text}</span><strong>₦${Number(l.amount).toLocaleString()}</strong></div>`
+      ).join("");
+    }
+
+    function submitAirtime() {
+      const net = document.getElementById("airNetwork").value;
+      const phone = document.getElementById("airPhone").value || "0800 000 0000";
+      const amt = document.getElementById("airAmount").value || 500;
+      addLog(`${net} Airtime (${phone})`, amt);
+      document.getElementById("assistantMsg").textContent = `Done! Simulated ₦${amt} ${net} airtime sent to ${phone}.`;
+      closeTasks();
+    }
+
+    function submitTransfer() {
+      const name = document.getElementById("trName").value || "Recipient";
+      const bank = document.getElementById("trBank").value || "Bank";
+      const amt = document.getElementById("trAmount").value || 1000;
+      addLog(`Transfer to ${name} (${bank})`, amt);
+      document.getElementById("assistantMsg").textContent = `Done! Simulated ₦${amt} transfer to ${name} (${bank}).`;
+      closeTasks();
+    }
+
+    function submitSale() {
+      const item = document.getElementById("saleItem").value || "Item";
+      const amt = Number(document.getElementById("saleAmount").value || 1000);
+      totalSales += amt;
+      document.getElementById("salesTotal").textContent = `Sales: ₦${totalSales.toLocaleString()}`;
+      addLog(`Sale: ${item}`, amt);
+      document.getElementById("assistantMsg").textContent = `Saved! Recorded ₦${amt} sale for ${item}.`;
+      closeTasks();
+    }
+
+    document.getElementById("sendBtn").onclick = () => {
+      const val = document.getElementById("commandInput").value.toLowerCase();
+      if (val.includes("airtime") || val.includes("credit")) openTask("airtime");
+      else if (val.includes("transfer") || val.includes("send") || val.includes("money")) openTask("transfer");
+      else if (val.includes("sale") || val.includes("sell") || val.includes("record")) openTask("sales");
+      else document.getElementById("assistantMsg").textContent = 'Try typing "airtime", "transfer", or "sale", or tap one of the 3 tasks below.';
+      document.getElementById("commandInput").value = "";
+    };
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById("micBtn").onclick = () => {
+      if (!SpeechRec) {
+        document.getElementById("assistantMsg").textContent = "Voice input isn't supported in this browser—type your request instead.";
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = "en-NG";
+      rec.onresult = (e) => {
+        document.getElementById("commandInput").value = e.results[0][0].transcript;
+        document.getElementById("sendBtn").click();
+      };
+      rec.start();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.vercel/
+server/.vercel/
+server/src/generated/
+server/dist/
+server/generated/
+.DS_Store
+Thumbs.db

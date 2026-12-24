@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TransactionType {
+  AIRTIME
+  DATA
+}
+
+enum TransactionStatus {
+  PAYMENT_PENDING
+  PAYMENT_CONFIRMED
+  FULFILLMENT_PENDING
+  SUCCESSFUL
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  INITIATED
+  SUCCESSFUL
+  FAILED
+  CANCELLED
+  REVERSED
+}
+
+enum FulfillmentStatus {
+  NOT_STARTED
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+}
+
+model User {
+  id              String                     @id @db.Uuid
+  email           String?                    @unique @db.VarChar(320)
+  emailVerifiedAt DateTime?                  @db.Timestamptz(3)
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                   @updatedAt @db.Timestamptz(3)
+  profile         UserProfile?
+  transactions    Transaction[]
+  sales           SaleRecord[]
+  statusChanges   TransactionStatusHistory[]
+  auditEvents     AuditEvent[]
+}
+
+model UserProfile {
+  userId      String   @id @db.Uuid
+  displayName String?  @db.VarChar(120)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id                  String                     @id @default(uuid()) @db.Uuid
+  userId              String                     @db.Uuid
+  reference           String                     @unique @db.VarChar(80)
+  idempotencyKey      String                     @db.VarChar(128)
+  type                TransactionType
+  status              TransactionStatus          @default(PAYMENT_PENDING)
+  paymentStatus       PaymentStatus               @default(PENDING)
+  fulfillmentStatus   FulfillmentStatus           @default(NOT_STARTED)
+  amountMinor         BigInt
+  currency            String                     @default("NGN") @db.Char(3)
+  productCode         String?                    @db.VarChar(100)
+  recipient           String?                    @db.VarChar(32)
+  createdAt           DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                   @updatedAt @db.Timestamptz(3)
+  user                User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentAttempts     PaymentAttempt[]
+  fulfillmentAttempts FulfillmentAttempt[]
+  statusHistory    TransactionStatusHistory[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([paymentStatus, fulfillmentStatus, createdAt])
+}
+
+model PaymentAttempt {
+  id                String        @id @default(uuid()) @db.Uuid
+  transactionId    String        @db.Uuid
+  provider          String        @db.VarChar(40)
+  providerReference String?       @unique @db.VarChar(120)
+  idempotencyKey    String        @unique @db.VarChar(128)
+  checkoutUrl       String?       @db.Text
+  status            PaymentStatus @default(PENDING)
+  attemptNumber     Int
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+  transaction       Transaction   @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@unique([transactionId, attemptNumber])
+  @@index([transactionId, createdAt])
+}
+
+model FulfillmentAttempt {
+  id                String            @id @default(uuid()) @db.Uuid
+  transactionId    String            @db.Uuid
+  provider          String            @db.VarChar(40)
+  providerReference String?           @unique @db.VarChar(120)
+  idempotencyKey    String            @unique @db.VarChar(128)
+  status            FulfillmentStatus @default(PENDING)
+  responseCode      String?           @db.VarChar(80)
+  attemptedAt       DateTime          @default(now()) @db.Timestamptz(3)
+  completedAt       DateTime?         @db.Timestamptz(3)
+  transaction       Transaction       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId, attemptedAt])
+}
+
+model WebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String    @db.VarChar(40)
+  eventId     String    @db.VarChar(160)
+  eventType   String    @db.VarChar(100)
+  payloadHash String    @db.Char(64)
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+  errorCode   String?   @db.VarChar(80)
+
+  @@unique([provider, eventId])
+  @@index([processedAt, receivedAt])
+}
+
+model TransactionStatusHistory {
+  id            String            @id @default(uuid()) @db.Uuid
+  transactionId String            @db.Uuid
+  fromStatus    TransactionStatus?
+  toStatus      TransactionStatus
+  changedBy     String?           @db.Uuid
+  reasonCode    String?           @db.VarChar(80)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  transaction   Transaction       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  changedByUser User?             @relation(fields: [changedBy], references: [id], onDelete: SetNull)
+
+  @@index([transactionId, createdAt])
+}
+
+model SaleRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  productName    String   @db.VarChar(160)
+  quantity       Int
+  unitPriceMinor BigInt
+  totalMinor     BigInt
+  soldAt         DateTime @default(now()) @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, soldAt])
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String   @db.VarChar(100)
+  targetType  String   @db.VarChar(80)
+  targetId    String?  @db.VarChar(120)
+  requestId   String?  @db.VarChar(100)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([targetType, targetId, createdAt])
+}
